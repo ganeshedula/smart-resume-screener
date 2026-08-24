@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Smart Resume Screener</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-gray-50 text-gray-800 min-h-screen p-6 font-sans">
+  <div class="max-w-7xl mx-auto space-y-8">
+
+    <header class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b pb-4">
+      <div>
+        <h1 class="text-3xl font-extrabold text-blue-600">Smart Resume Screener</h1>
+        <p class="text-sm text-gray-500">Company & Role-Dedicated Candidate Matching Leaderboards</p>
+      </div>
+      <div class="flex items-center gap-3">
+        <button onclick="openAnalyticsModal()" class="px-4 py-2 text-sm bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg shadow-sm transition flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+          View Analytics
+        </button>
+        <button id="refreshBtn" type="button" class="px-4 py-2 text-sm bg-gray-200 hover:bg-gray-300 font-medium rounded-lg transition flex items-center gap-1">
+          <svg id="refreshIcon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.033 8.033 0 01-15.357-2m15.357 2H15"></path></svg>
+          <span id="refreshText">Refresh All</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+
+      <section class="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+        <h2 class="text-lg font-bold mb-4">1. Screen Candidates (Batch Mode)</h2>
+        <form id="screenForm" class="space-y-4">
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-1">Company Name</label>
+              <input type="text" id="companyName" required placeholder="e.g., Google, Amazon, Microsoft" class="w-full p-2.5 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none text-sm" />
+            </div>
+
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-1">Job Role / Title</label>
+              <input type="text" id="jobTitle" required placeholder="e.g., Full stack developer, Data Analyst" class="w-full p-2.5 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none text-sm" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Job Description Requirements</label>
+            <textarea id="jobDescription" rows="4" required placeholder="Paste requirements for this specific role and company..." class="w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none text-sm"></textarea>
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Upload Resumes (Select Single or Multiple PDFs)</label>
+            <input type="file" id="resumeFiles" accept=".pdf" multiple class="w-full p-2 border rounded-lg text-sm file:mr-4 file:py-1 file:px-3 file:rounded file:border-0 file:text-sm file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer" />
+
+            <div id="fileListContainer" class="mt-2 space-y-1.5 hidden">
+              <span class="text-xs font-semibold text-gray-600">Selected Resumes:</span>
+              <div id="fileBadges" class="flex flex-col gap-1.5 max-h-36 overflow-y-auto"></div>
+            </div>
+          </div>
+
+          <div class="text-center text-xs font-semibold text-gray-400">OR</div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Paste Raw Resume Text</label>
+            <textarea id="resumeText" rows="3" placeholder="Paste candidate's resume text..." class="w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none text-sm"></textarea>
+          </div>
+
+          <button type="submit" id="submitBtn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg transition flex items-center justify-center">
+            <span id="btnText">Evaluate Resumes</span>
+            <span id="btnLoader" class="hidden ml-2">Processing...</span>
+          </button>
+        </form>
+      </section>
+
+      <section class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 flex flex-col">
+        <h2 class="text-lg font-bold mb-4">2. Evaluation Results</h2>
+
+        <div id="noResult" class="flex-1 flex items-center justify-center text-gray-400 text-sm">
+          Run an evaluation to see extracted skills and fit justifications.
+        </div>
+
+        <div id="resultsContainer" class="hidden space-y-4 overflow-y-auto max-h-[520px] pr-2 flex-1"></div>
+      </section>
+    </div>
+
+    <section class="space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl shadow-sm border border-gray-200">
+        <div>
+          <h2 class="text-xl font-bold text-gray-900">Role-Specific Company Leaderboards</h2>
+          <p class="text-xs text-gray-500">Dedicated leaderboard tables segmented by company with direct role-switching tabs</p>
+        </div>
+        <div class="text-xs text-gray-400 font-medium">
+          Auto-synchronized with SQLite database
+        </div>
+      </div>
+
+      <div id="companyLeaderboardsWrapper" class="space-y-6">
+        <div class="bg-white p-8 rounded-xl shadow-sm border border-gray-200 text-center text-gray-400 text-sm">
+          Loading leaderboards...
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div id="analyticsModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-6 shadow-2xl">
+      <div class="flex justify-between items-center border-b pb-3">
+        <div>
+          <h2 class="text-2xl font-extrabold text-gray-900">Application & Match Analytics</h2>
+          <p class="text-xs text-gray-500">Real-time applicant distribution and marks evaluation per company role</p>
+        </div>
+        <button onclick="closeAnalyticsModal()" class="text-gray-400 hover:text-gray-600 text-2xl font-bold">&times;</button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="bg-gray-50 p-4 rounded-xl border border-gray-200">
+          <h3 class="text-sm font-bold text-gray-700 mb-3">Total Applicants per Company Role</h3>
+          <div class="relative h-64">
+            <canvas id="applicantsChart"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-gray-50 p-4 rounded-xl border border-gray-200">
+          <h3 class="text-sm font-bold text-gray-700 mb-3">Score Breakdown (Marks out of 10)</h3>
+          <div class="relative h-64">
+            <canvas id="scoresChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-end">
+        <button onclick="closeAnalyticsModal()" class="px-5 py-2 bg-gray-800 text-white rounded-lg text-sm font-semibold hover:bg-gray-900">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById('screenForm');
+    const submitBtn = document.getElementById('submitBtn');
+    const btnText = document.getElementById('btnText');
+    const btnLoader = document.getElementById('btnLoader');
+    const analyticsModal = document.getElementById('analyticsModal');
+    const resultsContainer = document.getElementById('resultsContainer');
+    const noResult = document.getElementById('noResult');
+    const refreshBtn = document.getElementById('refreshBtn');
+    const refreshIcon = document.getElementById('refreshIcon');
+    const refreshText = document.getElementById('refreshText');
+    const resumeFileInput = document.getElementById('resumeFiles');
+    const fileListContainer = document.getElementById('fileListContainer');
+    const fileBadges = document.getElementById('fileBadges');
+    const leaderboardsWrapper = document.getElementById('companyLeaderboardsWrapper');
+
+    let applicantsChartInstance = null;
+    let scoresChartInstance = null;
+    let selectedFilesArray = [];
+    let allCandidatesData = [];
+    let companyActiveRole = {};
+
+    resumeFileInput.addEventListener('change', (e) => {
+      const newlySelected = Array.from(e.target.files);
+      newlySelected.forEach(file => {
+        if (!selectedFilesArray.some(f => f.name === file.name && f.size === file.size)) {
+          selectedFilesArray.push(file);
+        }
+      });
+      renderSelectedFiles();
+    });
+
+    refreshBtn.addEventListener('click', triggerRefreshAll);
+
+    function renderSelectedFiles() {
+      if (selectedFilesArray.length === 0) {
+        fileListContainer.classList.add('hidden');
+        fileBadges.innerHTML = '';
+        resumeFileInput.value = '';
+        return;
+      }
+
+      fileListContainer.classList.remove('hidden');
+      fileBadges.innerHTML = '';
+
+      selectedFilesArray.forEach((file, index) => {
+        const item = document.createElement('div');
+        item.className = 'flex items-center justify-between bg-blue-50 border border-blue-200 px-2.5 py-1 rounded text-xs text-blue-900';
+        item.innerHTML = `
+          <span class="truncate max-w-[280px] font-medium" title="${file.name}">${file.name}</span>
+          <button type="button" onclick="removeSelectedFile(${index})" class="text-red-500 hover:text-red-700 font-bold ml-2 text-sm leading-none" title="Remove file">&times;</button>
+        `;
+        fileBadges.appendChild(item);
+      });
+    }
+
+    function removeSelectedFile(index) {
+      selectedFilesArray.splice(index, 1);
+      renderSelectedFiles();
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const companyName = document.getElementById('companyName').value.trim();
+      const jobTitle = document.getElementById('jobTitle').value.trim();
+      const jobDescription = document.getElementById('jobDescription').value.trim();
+      const resumeText = document.getElementById('resumeText').value.trim();
+
+      if (selectedFilesArray.length === 0 && !resumeText) {
+        alert('Please upload at least one PDF resume or paste resume text.');
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append('companyName', companyName);
+      formData.append('jobTitle', jobTitle);
+      formData.append('jobDescription', jobDescription);
+
+      for (let i = 0; i < selectedFilesArray.length; i++) {
+        formData.append('resumes', selectedFilesArray[i]);
+      }
+      if (resumeText) formData.append('resumeText', resumeText);
+
+      setLoading(true);
+
+      try {
+        const res = await fetch('/api/screen', {
+          method: 'POST',
+          body: formData
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Evaluation failed');
+
+        renderBatchResults(data.results || []);
+        await loadAllCandidates();
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    function setLoading(isLoading) {
+      submitBtn.disabled = isLoading;
+      btnText.classList.toggle('hidden', isLoading);
+      btnLoader.classList.toggle('hidden', !isLoading);
+    }
+
+    function renderBatchResults(results) {
+      noResult.classList.add('hidden');
+      resultsContainer.classList.remove('hidden');
+      resultsContainer.innerHTML = '';
+
+      results.forEach(res => {
+        const card = document.createElement('div');
+        card.className = 'border rounded-xl p-4 space-y-3 bg-gray-50';
+
+        if (res.status === 'skipped') {
+          card.innerHTML = `
+            <div class="flex justify-between items-center text-xs">
+              <span class="font-bold text-gray-700">${res.fileName}</span>
+              <span class="px-2 py-0.5 bg-yellow-100 text-yellow-800 rounded font-semibold">Duplicate Skipped</span>
+            </div>
+            <p class="text-xs text-yellow-700">${res.error}</p>
+          `;
+        } else if (res.status === 'error') {
+          card.innerHTML = `
+            <div class="flex justify-between items-center text-xs">
+              <span class="font-bold text-gray-700">${res.fileName}</span>
+              <span class="px-2 py-0.5 bg-red-100 text-red-800 rounded font-semibold">Error</span>
+            </div>
+            <p class="text-xs text-red-700">${res.error}</p>
+          `;
+        } else {
+          const skillsBadges = (res.skills || []).map(s =>
+            `<span class="px-2 py-0.5 bg-blue-100 text-blue-800 text-xs font-semibold rounded">${s}</span>`
+          ).join(' ');
+
+          card.innerHTML = `
+            <div class="flex items-center justify-between border-b pb-2">
+              <div>
+                <div class="flex gap-2 items-center">
+                  <span class="text-xs bg-purple-100 text-purple-800 font-bold px-2 py-0.5 rounded">${res.company_name}</span>
+                  <span class="text-xs bg-blue-100 text-blue-800 font-bold px-2 py-0.5 rounded">${res.job_title}</span>
+                </div>
+                <h3 class="text-base font-bold text-gray-900 mt-1">${res.candidate_name || 'N/A'}</h3>
+                <p class="text-xs text-gray-500">${res.email || 'N/A'}</p>
+              </div>
+              <div class="text-center">
+                <span class="text-2xl font-extrabold text-blue-600">${res.match_score || '-'}</span>
+                <span class="text-xs text-gray-500 block">/ 10</span>
+              </div>
+            </div>
+
+            <div class="text-xs space-y-1">
+              <div><span class="font-semibold text-gray-700">Skills:</span> <div class="flex flex-wrap gap-1 mt-1">${skillsBadges}</div></div>
+              <div><span class="font-semibold text-gray-700">Experience:</span> ${res.experience || 'N/A'}</div>
+              <div><span class="font-semibold text-gray-700">Education:</span> ${res.education || 'N/A'}</div>
+              <div class="bg-white p-2.5 rounded border border-gray-200 mt-2">
+                <span class="font-semibold text-blue-900 block mb-0.5">LLM Justification:</span>
+                <p class="text-gray-700 leading-relaxed">${res.justification || 'N/A'}</p>
+              </div>
+            </div>
+          `;
+        }
+
+        resultsContainer.appendChild(card);
+      });
+    }
+
+    function toggleDesc(id) {
+      const shortEl = document.getElementById(`short-desc-${id}`);
+      const fullEl = document.getElementById(`full-desc-${id}`);
+      const btnEl = document.getElementById(`btn-desc-${id}`);
+
+      if (!shortEl || !fullEl || !btnEl) return;
+
+      const isExpanded = !fullEl.classList.contains('hidden');
+      if (isExpanded) {
+        fullEl.classList.add('hidden');
+        shortEl.classList.remove('hidden');
+        btnEl.textContent = '...';
+        btnEl.title = 'Show full justification';
+      } else {
+        fullEl.classList.remove('hidden');
+        shortEl.classList.add('hidden');
+        btnEl.textContent = ' (show less)';
+        btnEl.title = 'Collapse justification';
+      }
+    }
+
+    async function loadAllCandidates() {
+      try {
+        const res = await fetch('/api/candidates');
+        allCandidatesData = await res.json();
+        renderCompanyLeaderboards();
+      } catch (err) {
+        console.error('Failed to load candidates:', err);
+      }
+    }
+
+    function renderCompanyLeaderboards() {
+      if (!allCandidatesData.length) {
+        leaderboardsWrapper.innerHTML = `
+          <div class="bg-white p-8 rounded-xl shadow-sm border border-gray-200 text-center text-gray-400 text-sm">
+            No candidates recorded yet.
+          </div>
+        `;
+        return;
+      }
+
+      const companies = {};
+      allCandidatesData.forEach(c => {
+        const comp = c.company_name || 'General Company';
+        if (!companies[comp]) companies[comp] = [];
+        companies[comp].push(c);
+      });
+
+      leaderboardsWrapper.innerHTML = '';
+
+      Object.keys(companies).sort().forEach(companyName => {
+        const candidates = companies[companyName];
+        const roles = Array.from(new Set(candidates.map(c => c.job_title))).filter(Boolean).sort();
+
+        if (!companyActiveRole[companyName]) {
+          companyActiveRole[companyName] = 'ALL';
+        }
+        const activeRole = companyActiveRole[companyName];
+
+        const filteredList = activeRole === 'ALL'
+          ? candidates
+          : candidates.filter(c => c.job_title.toLowerCase() === activeRole.toLowerCase());
+
+        filteredList.sort((a, b) => (b.match_score || 0) - (a.match_score || 0));
+
+        const card = document.createElement('div');
+        card.className = 'bg-white rounded-xl shadow-sm border border-gray-200 p-6 space-y-4';
+
+        const safeCompany = companyName.replace(/'/g, "\\'");
+        const roleButtonsHtml = `
+          <button onclick="setCompanyRole('${safeCompany}', 'ALL')" class="px-3 py-1 text-xs font-semibold rounded-lg transition ${activeRole === 'ALL' ? 'bg-blue-600 text-white shadow-sm' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}">
+            All Roles (${candidates.length})
+          </button>
+          ${roles.map(r => {
+            const count = candidates.filter(c => c.job_title.toLowerCase() === r.toLowerCase()).length;
+            const isSelected = activeRole.toLowerCase() === r.toLowerCase();
+            const safeRole = r.replace(/'/g, "\\'");
+            return `
+              <button onclick="setCompanyRole('${safeCompany}', '${safeRole}')" class="px-3 py-1 text-xs font-semibold rounded-lg transition ${isSelected ? 'bg-blue-600 text-white shadow-sm' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}">
+                ${r} (${count})
+              </button>
+            `;
+          }).join('')}
+        `;
+
+        card.innerHTML = `
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b pb-4">
+            <div class="flex items-center gap-3">
+              <span class="px-3.5 py-1.5 bg-purple-100 text-purple-900 font-extrabold rounded-lg text-sm border border-purple-200 shadow-sm">${companyName}</span>
+              <span class="text-xs text-gray-500 font-medium">Leaderboard for: <b class="text-gray-800">${activeRole === 'ALL' ? 'All Roles' : activeRole}</b></span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${roleButtonsHtml}
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm border-collapse">
+              <thead>
+                <tr class="border-b bg-gray-50 text-gray-600 text-xs uppercase tracking-wider">
+                  <th class="p-3">Rank</th>
+                  <th class="p-3">Job Role</th>
+                  <th class="p-3">Candidate</th>
+                  <th class="p-3">Score</th>
+                  <th class="p-3">Extracted Skills</th>
+                  <th class="p-3">LLM Assessment & Justification</th>
+                  <th class="p-3">Date</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y text-gray-700">
+                ${
+                  filteredList.length === 0
+                    ? `<tr><td colspan="7" class="p-4 text-center text-gray-400 text-xs">No candidates recorded for "${activeRole}" in ${companyName}.</td></tr>`
+                    : filteredList.map((c, idx) => {
+                        const fullText = c.justification || 'No justification recorded.';
+                        const needsTruncate = fullText.length > 75;
+                        const shortText = needsTruncate ? fullText.substring(0, 75) : fullText;
+
+                        let descHtml = `<span class="text-gray-700 text-xs">${fullText}</span>`;
+                        if (needsTruncate) {
+                          descHtml = `
+                            <div class="text-xs text-gray-700">
+                              <span id="short-desc-${c.id}">${shortText}</span>
+                              <span id="full-desc-${c.id}" class="hidden leading-relaxed">${fullText}</span>
+                              <button id="btn-desc-${c.id}" onclick="toggleDesc(${c.id})" class="inline-block font-bold text-blue-600 hover:text-blue-800 ml-1 px-1 rounded bg-blue-50 hover:bg-blue-100 transition cursor-pointer" title="Show full justification">...</button>
+                            </div>
+                          `;
+                        }
+
+                        return `
+                          <tr class="hover:bg-gray-50 align-top">
+                            <td class="p-3 font-semibold text-gray-500">#${idx + 1}</td>
+                            <td class="p-3 font-medium text-gray-800"><span class="px-2 py-0.5 bg-gray-100 rounded text-xs whitespace-nowrap">${c.job_title}</span></td>
+                            <td class="p-3">
+                              <div class="font-bold text-gray-900 whitespace-nowrap">${c.candidate_name}</div>
+                              <div class="text-xs text-gray-500">${c.email}</div>
+                            </td>
+                            <td class="p-3">
+                              <span class="inline-flex px-2 py-1 text-xs font-bold rounded-full whitespace-nowrap ${c.match_score >= 7 ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}">
+                                ${c.match_score} / 10
+                              </span>
+                            </td>
+                            <td class="p-3 text-xs text-gray-600">${c.skills.slice(0, 4).join(', ') || '-'}</td>
+                            <td class="p-3 max-w-xs md:max-w-md">${descHtml}</td>
+                            <td class="p-3 text-xs text-gray-400 whitespace-nowrap">${new Date(c.created_at).toLocaleDateString()}</td>
+                          </tr>
+                        `;
+                      }).join('')
+                }
+              </tbody>
+            </table>
+          </div>
+        `;
+
+        leaderboardsWrapper.appendChild(card);
+      });
+    }
+
+    function setCompanyRole(companyName, role) {
+      companyActiveRole[companyName] = role;
+      renderCompanyLeaderboards();
+    }
+
+    async function triggerRefreshAll() {
+      refreshBtn.disabled = true;
+      refreshIcon.classList.add('animate-spin');
+      refreshText.textContent = 'Refreshing...';
+
+      try {
+        form.reset();
+        selectedFilesArray = [];
+        renderSelectedFiles();
+        resultsContainer.innerHTML = '';
+        resultsContainer.classList.add('hidden');
+        noResult.classList.remove('hidden');
+        companyActiveRole = {};
+        await loadAllCandidates();
+      } catch (err) {
+        console.error('Refresh failed:', err);
+        alert('Refresh failed. Please try again.');
+      } finally {
+        refreshBtn.disabled = false;
+        setTimeout(() => {
+          refreshIcon.classList.remove('animate-spin');
+          refreshText.textContent = 'Refresh All';
+        }, 400);
+      }
+    }
+
+    async function openAnalyticsModal() {
+      analyticsModal.classList.remove('hidden');
+      await renderAnalytics();
+    }
+
+    function closeAnalyticsModal() {
+      analyticsModal.classList.add('hidden');
+    }
+
+    async function renderAnalytics() {
+      try {
+        const res = await fetch('/api/analytics');
+        const data = await res.json();
+
+        const roleLabels = (data.applicantStats || []).map(s => s.role_label);
+        const applicantCounts = (data.applicantStats || []).map(s => s.applicant_count);
+
+        if (applicantsChartInstance) applicantsChartInstance.destroy();
+        const ctx1 = document.getElementById('applicantsChart').getContext('2d');
+        applicantsChartInstance = new Chart(ctx1, {
+          type: 'bar',
+          data: {
+            labels: roleLabels,
+            datasets: [{
+              label: 'Applicants',
+              data: applicantCounts,
+              backgroundColor: '#3b82f6',
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              y: { beginAtZero: true, ticks: { stepSize: 1 } }
+            }
+          }
+        });
+
+        const scoreBuckets = Array.from({ length: 10 }, (_, i) => `${i + 1}/10`);
+        const roles = [...new Set((data.scoreDistribution || []).map(d => d.role_label))];
+        const colors = ['#10b981', '#6366f1', '#f59e0b', '#ec4899', '#8b5cf6', '#14b8a6'];
+
+        const datasets = roles.map((role, idx) => {
+          const counts = Array(10).fill(0);
+          (data.scoreDistribution || [])
+            .filter(d => d.role_label === role)
+            .forEach(d => {
+              if (d.match_score >= 1 && d.match_score <= 10) {
+                counts[d.match_score - 1] = d.score_count;
+              }
+            });
+
+          return {
+            label: role,
+            data: counts,
+            backgroundColor: colors[idx % colors.length],
+            borderRadius: 4
+          };
+        });
+
+        if (scoresChartInstance) scoresChartInstance.destroy();
+        const ctx2 = document.getElementById('scoresChart').getContext('2d');
+        scoresChartInstance = new Chart(ctx2, {
+          type: 'bar',
+          data: {
+            labels: scoreBuckets,
+            datasets: datasets
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              y: { beginAtZero: true, ticks: { stepSize: 1 } }
+            }
+          }
+        });
+      } catch (err) {
+        console.error('Failed to load analytics:', err);
+      }
+    }
+
+    (async () => {
+      await loadAllCandidates();
+    })();
+  </script>
+</body>
+</html>
